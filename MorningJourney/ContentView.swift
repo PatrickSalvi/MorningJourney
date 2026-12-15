@@ -3,7 +3,13 @@ import SwiftUI
 struct ContentView: View {
     @State private var settings = UserSettings()
     @State private var calendarManager = CalendarManager()
+    @State private var journeyEngine = JourneyEngine()
     @State private var overrideOrigin = ""
+
+    var activeOrigin: String {
+        let trimmedOverride = overrideOrigin.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmedOverride.isEmpty ? settings.homeAddress : trimmedOverride
+    }
 
     var eveningTimeBinding: Binding<Date> {
         Binding(
@@ -22,30 +28,91 @@ struct ContentView: View {
         TabView {
             // TAB 1: MORNING DASHBOARD
             NavigationStack {
-                VStack(spacing: 16) {
-                    if let appt = calendarManager.firstAppointment {
-                        Image(systemName: "car.fill")
-                            .font(.system(size: 44))
-                            .foregroundStyle(.blue)
-                        Text(appt.title)
-                            .font(.title2.bold())
-                        Text(appt.startDate.formatted(date: .abbreviated, time: .shortened))
-                            .font(.headline)
-                        Text(appt.location ?? "Missing destination address")
-                            .foregroundStyle(appt.location == nil ? .red : .secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-                    } else {
-                        Image(systemName: "sun.horizon.fill")
-                            .font(.system(size: 48))
-                            .foregroundStyle(.orange)
-                        Text("No Active Journey")
-                            .font(.title2.bold())
-                        Text(calendarManager.statusMessage)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal)
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if journeyEngine.isCalculating {
+                            ProgressView("Calculating tomorrow's route...")
+                                .padding(.top, 40)
+                        } else if let plan = journeyEngine.currentPlan {
+                            // Appointment Header
+                            VStack(spacing: 4) {
+                                Text("TOMORROW'S FIRST APPOINTMENT")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.secondary)
+                                Text(plan.appointmentTitle)
+                                    .font(.title2.bold())
+                                Text(plan.appointmentTime.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.headline)
+                                    .foregroundStyle(.blue)
+                                Text(plan.destinationAddress)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding()
+                            .frame(maxWidth: .infinity)
+                            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+
+                            // Wake Up & Leave Times
+                            HStack(spacing: 12) {
+                                VStack(spacing: 6) {
+                                    Text("WAKE UP")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.secondary)
+                                    Text(plan.recommendedWakeUpTime.formatted(date: .omitted, time: .shortened))
+                                        .font(.title.bold())
+                                        .foregroundStyle(plan.shouldTriggerEarlyAlert ? .orange : .primary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+
+                                VStack(spacing: 6) {
+                                    Text("LEAVE BY")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.secondary)
+                                    Text(plan.recommendedLeaveTime.formatted(date: .omitted, time: .shortened))
+                                        .font(.title.bold())
+                                        .foregroundStyle(plan.shouldTriggerEarlyAlert ? .orange : .primary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+                            }
+
+                            // 4-Factor Delay Breakdown
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Text("Four-Factor Delay Assessment")
+                                        .font(.headline)
+                                    Spacer()
+                                    Text("+\(plan.delays.totalExtraMinutes) min")
+                                        .font(.headline)
+                                        .foregroundStyle(plan.shouldTriggerEarlyAlert ? .orange : .green)
+                                }
+                                Divider()
+                                DelayRow(title: "Traffic Delay", minutes: plan.delays.trafficMinutes)
+                                DelayRow(title: "Severe Weather", minutes: plan.delays.weatherMinutes)
+                                DelayRow(title: "Road Closure", minutes: plan.delays.roadClosureMinutes)
+                                DelayRow(title: "Normal Variation", minutes: plan.delays.normalVariationMinutes)
+                            }
+                            .padding()
+                            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+
+                        } else {
+                            Image(systemName: "sun.horizon.fill")
+                                .font(.system(size: 48))
+                                .foregroundStyle(.orange)
+                                .padding(.top, 40)
+                            Text("No Active Journey")
+                                .font(.title2.bold())
+                            Text(journeyEngine.errorMessage ?? calendarManager.statusMessage)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal)
+                        }
                     }
+                    .padding()
                 }
                 .navigationTitle("Morning Journey")
             }
@@ -62,14 +129,28 @@ struct ContentView: View {
                         Button("Prepare Tomorrow Now") {
                             Task {
                                 await calendarManager.requestAccessAndFetchTomorrow()
+                                if let appt = calendarManager.firstAppointment {
+                                    await journeyEngine.calculateJourney(
+                                        appointment: appt,
+                                        originAddress: activeOrigin,
+                                        settings: settings
+                                    )
+                                } else {
+                                    journeyEngine.currentPlan = nil
+                                }
                             }
                         }
                         .buttonStyle(.borderedProminent)
                     }
 
                     Section("Status") {
-                        Text(calendarManager.statusMessage)
-                            .foregroundStyle(.secondary)
+                        if let error = journeyEngine.errorMessage {
+                            Text(error)
+                                .foregroundStyle(.red)
+                        } else {
+                            Text(calendarManager.statusMessage)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .navigationTitle("Evening Plan")
@@ -106,5 +187,22 @@ struct ContentView: View {
                 Label("Settings", systemImage: "gear")
             }
         }
+    }
+}
+
+struct DelayRow: View {
+    let title: String
+    let minutes: Int
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text("+\(minutes) min")
+                .bold()
+                .foregroundStyle(minutes > 0 ? .orange : .primary)
+        }
+        .font(.subheadline)
     }
 }
