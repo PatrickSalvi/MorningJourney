@@ -4,6 +4,7 @@ struct ContentView: View {
     @State private var settings = UserSettings()
     @State private var calendarManager = CalendarManager()
     @State private var journeyEngine = JourneyEngine()
+    @State private var alarmManager = AlarmNotificationManager()
     @State private var overrideOrigin = ""
 
     var activeOrigin: String {
@@ -80,6 +81,17 @@ struct ContentView: View {
                                 .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
                             }
 
+                            // Alarm Status Banner
+                            HStack(spacing: 10) {
+                                Image(systemName: "alarm.waves.left.and.right.fill")
+                                    .foregroundStyle(plan.shouldTriggerEarlyAlert ? .orange : .green)
+                                Text(alarmManager.alarmStatusMessage)
+                                    .font(.subheadline)
+                                Spacer()
+                            }
+                            .padding()
+                            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 12))
+
                             // 4-Factor Delay Breakdown
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
@@ -135,8 +147,12 @@ struct ContentView: View {
                                         originAddress: activeOrigin,
                                         settings: settings
                                     )
+                                    if let plan = journeyEngine.currentPlan {
+                                        await alarmManager.scheduleWakeUp(for: plan)
+                                    }
                                 } else {
                                     journeyEngine.currentPlan = nil
+                                    await alarmManager.cancelScheduledAlarmAndNotifyNoPlans()
                                 }
                             }
                         }
@@ -149,6 +165,8 @@ struct ContentView: View {
                                 .foregroundStyle(.red)
                         } else {
                             Text(calendarManager.statusMessage)
+                                .foregroundStyle(.secondary)
+                            Text(alarmManager.alarmStatusMessage)
                                 .foregroundStyle(.secondary)
                         }
                     }
