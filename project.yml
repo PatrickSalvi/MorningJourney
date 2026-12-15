@@ -1,0 +1,31 @@
+name: MorningJourney
+options:
+  bundleIdPrefix: com.morningjourney
+  deploymentTarget:
+    iOS: "27.3"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+
+targets:
+  MorningJourney:
+    type: application
+    platform: iOS
+    sources:
+      - MorningJourney
+    settings:
+      base:
+        INFOPLIST_FILE: MorningJourney/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.morningjourney.app
+    dependencies:
+      - target: MorningJourneyWidget
+
+  MorningJourneyWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - MorningJourneyWidget
+    settings:
+      base:
+        INFOPLIST_FILE: MorningJourneyWidget/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.morningjourney.app.widget
