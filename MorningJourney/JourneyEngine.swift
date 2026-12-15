@@ -1,5 +1,6 @@
 import Foundation
 import MapKit
+import WidgetKit
 
 struct DelayBreakdown {
     let trafficMinutes: Int
@@ -28,6 +29,8 @@ class JourneyEngine {
     var isCalculating = false
     var errorMessage: String?
 
+    private let appGroupID = "group.com.morningjourney.shared"
+
     func calculateJourney(
         appointment: TomorrowAppointment,
         originAddress: String,
@@ -37,6 +40,7 @@ class JourneyEngine {
             await MainActor.run {
                 self.errorMessage = "Appointment has no destination address."
                 self.currentPlan = nil
+                self.clearSharedWidgetData()
             }
             return
         }
@@ -46,6 +50,7 @@ class JourneyEngine {
             await MainActor.run {
                 self.errorMessage = "Please set your Home Address in Settings (or enter an override address)."
                 self.currentPlan = nil
+                self.clearSharedWidgetData()
             }
             return
         }
@@ -116,6 +121,7 @@ class JourneyEngine {
             await MainActor.run {
                 self.currentPlan = plan
                 self.isCalculating = false
+                self.saveSharedWidgetData(plan: plan)
             }
         } catch {
             await MainActor.run {
@@ -123,6 +129,26 @@ class JourneyEngine {
                 self.isCalculating = false
             }
         }
+    }
+
+    func clearSharedWidgetData() {
+        guard let sharedDefaults = UserDefaults(suiteName: appGroupID) else { return }
+        sharedDefaults.removeObject(forKey: "widget_appointmentTitle")
+        sharedDefaults.removeObject(forKey: "widget_wakeUpTime")
+        sharedDefaults.removeObject(forKey: "widget_leaveTime")
+        sharedDefaults.removeObject(forKey: "widget_delayMinutes")
+        sharedDefaults.set(false, forKey: "widget_hasPlan")
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private func saveSharedWidgetData(plan: JourneyPlan) {
+        guard let sharedDefaults = UserDefaults(suiteName: appGroupID) else { return }
+        sharedDefaults.set(true, forKey: "widget_hasPlan")
+        sharedDefaults.set(plan.appointmentTitle, forKey: "widget_appointmentTitle")
+        sharedDefaults.set(plan.recommendedWakeUpTime.formatted(date: .omitted, time: .shortened), forKey: "widget_wakeUpTime")
+        sharedDefaults.set(plan.recommendedLeaveTime.formatted(date: .omitted, time: .shortened), forKey: "widget_leaveTime")
+        sharedDefaults.set(plan.delays.totalExtraMinutes, forKey: "widget_delayMinutes")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func geocodeAddress(_ address: String) async throws -> MKMapItem {

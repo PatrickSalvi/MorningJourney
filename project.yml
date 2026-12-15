@@ -13,6 +13,11 @@ targets:
     platform: iOS
     sources:
       - MorningJourney
+    entitlements:
+      path: MorningJourney/MorningJourney.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.morningjourney.shared
     settings:
       base:
         INFOPLIST_FILE: MorningJourney/Info.plist
@@ -25,6 +30,11 @@ targets:
     platform: iOS
     sources:
       - MorningJourneyWidget
+    entitlements:
+      path: MorningJourneyWidget/MorningJourneyWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.morningjourney.shared
     settings:
       base:
         INFOPLIST_FILE: MorningJourneyWidget/Info.plist
