@@ -1,0 +1,20 @@
+workflows:
+  ios-workflow:
+    name: Build Morning Journey iOS App
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Generate Xcode Project with XcodeGen
+        script: |
+          xcodegen generate
+      - name: Build iOS App and Widget
+        script: |
+          xcodebuild -project MorningJourney.xcodeproj \
+            -scheme MorningJourney \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
