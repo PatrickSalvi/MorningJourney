@@ -6,8 +6,9 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Generate Xcode Project with XcodeGen
+      - name: Install and Run XcodeGen
         script: |
+          brew install xcodegen
           xcodegen generate
       - name: Build iOS App and Widget
         script: |
