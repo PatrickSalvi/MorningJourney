@@ -2,6 +2,8 @@ import AlarmKit
 import Foundation
 import UserNotifications
 
+nonisolated struct JourneyAlarmMetadata: AlarmMetadata {}
+
 @Observable
 class AlarmNotificationManager {
     var alarmStatusMessage = "No morning alarm scheduled yet."
@@ -28,21 +30,20 @@ class AlarmNotificationManager {
             }
 
             let targetTime = plan.recommendedWakeUpTime
-            let components = Calendar.current.dateComponents([.hour, .minute], from: targetTime)
-            let schedule = Alarm.Schedule.fixed(components)
+            let schedule = Alarm.Schedule.fixed(targetTime)
 
             let label = plan.shouldTriggerEarlyAlert
                 ? "Early Wake-Up: \(plan.appointmentTitle) (+\(plan.delays.totalExtraMinutes)m delay)"
                 : "Morning Journey: \(plan.appointmentTitle)"
 
-            let attributes = AlarmAttributes(
+            let attributes = AlarmAttributes<JourneyAlarmMetadata>(
                 presentation: AlarmPresentation(
                     alert: AlarmPresentation.Alert(title: LocalizedStringResource(stringLiteral: label))
                 ),
                 tintColor: .orange
             )
 
-            let configuration = AlarmManager.AlarmConfiguration.alarm(
+            let configuration = AlarmManager.AlarmConfiguration<JourneyAlarmMetadata>.alarm(
                 schedule: schedule,
                 attributes: attributes
             )
