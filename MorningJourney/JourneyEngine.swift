@@ -23,6 +23,7 @@ struct JourneyPlan {
     let shouldTriggerEarlyAlert: Bool
 }
 
+@MainActor
 @Observable
 class JourneyEngine {
     var currentPlan: JourneyPlan?
