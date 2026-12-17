@@ -8,6 +8,7 @@ struct TomorrowAppointment: Identifiable {
     let location: String?
 }
 
+@MainActor
 @Observable
 class CalendarManager {
     private let store = EKEventStore()

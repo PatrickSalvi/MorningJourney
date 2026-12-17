@@ -4,6 +4,7 @@ import UserNotifications
 
 nonisolated struct JourneyAlarmMetadata: AlarmMetadata {}
 
+@MainActor
 @Observable
 class AlarmNotificationManager {
     var alarmStatusMessage = "No morning alarm scheduled yet."
@@ -25,7 +26,7 @@ class AlarmNotificationManager {
         do {
             // Cancel any previous Morning Journey alarm before setting the updated one
             if let existingID = activeAlarmID {
-                try? await AlarmManager.shared.cancel(id: existingID)
+                try? AlarmManager.shared.cancel(id: existingID)
                 activeAlarmID = nil
             }
 
@@ -75,7 +76,7 @@ class AlarmNotificationManager {
 
     func cancelScheduledAlarmAndNotifyNoPlans() async {
         if let existingID = activeAlarmID {
-            try? await AlarmManager.shared.cancel(id: existingID)
+            try? AlarmManager.shared.cancel(id: existingID)
             activeAlarmID = nil
         }
 
